@@ -24,15 +24,15 @@ SSH into your EC2 instance, clone your GitHub repository, and run the IP-only se
 ```bash
 ssh -i "C:\path\to\your-key.pem" ubuntu@<YOUR-EC2-IP>
 sudo apt-get update && sudo apt-get install -y git
-git clone https://github.com/<YOUR-USERNAME>/<YOUR-REPO>.git
-cd <YOUR-REPO>/python-ai-engine
+git clone https://github.com/Alan2k2/AI-Engine.git
+cd AI-Engine/python-ai-engine
 chmod +x deploy/aws-ec2-setup.sh
 ./deploy/aws-ec2-setup.sh
 ```
 
 ### Updating Later from GitHub (1-Line Redeploy)
 ```bash
-cd ~/<YOUR-REPO> && git pull && cd python-ai-engine && sudo docker compose -f docker-compose.aws.yml up -d --build
+cd ~/AI-Engine && git pull && cd python-ai-engine && sudo docker compose -f docker-compose.aws.yml up -d --build
 ```
 
 Once finished, open directly in your browser using your AWS IP:
