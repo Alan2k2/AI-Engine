@@ -1,4 +1,4 @@
-# Pure-Rust Attendance & Productivity AI Engine
+# Python TensorFlow Attendance & Productivity AI Engine
 
 A 100% offline, pure-Rust AI Engine powered by **Axum**, **MySQL**, **Redis**, and **4 custom Rust Neural Networks**, complete with a **React + Vite + TypeScript** dashboard, an always-on **Chat-Side UI**, and a **Redis-backed API Session & Webhook layer** for Project Management System (PMS) integration.
 
