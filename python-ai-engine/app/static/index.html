@@ -1,0 +1,941 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Engine Operations — Metrics, Automations, Auto-Mail &amp; Mass Training</title>
+  <style>
+    :root {
+      --bg: #0a0f1e; --elev: #111930; --card: #16203d; --border: rgba(148,163,184,.18);
+      --text: #f1f5f9; --muted: #94a3b8; --accent: #6366f1; --cyan: #22d3ee;
+      --good: #10b981; --warn: #f59e0b; --bad: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top left, #141e3c, var(--bg) 60%);
+      color: var(--text); height: 100vh; overflow: hidden;
+    }
+    .shell { display: grid; grid-template-columns: 1fr 380px; height: 100vh; }
+    @media (max-width: 1120px) { .shell { grid-template-columns: 1fr; height: auto; overflow: auto; } body { overflow: auto; } }
+    .main { overflow-y: auto; padding: 18px 22px 64px; display: flex; flex-direction: column; gap: 16px; }
+    .tab-pane { display: flex; flex-direction: column; gap: 16px; }
+    .hidden { display: none !important; }
+    .chat-panel { border-left: 1px solid var(--border); background: rgba(12,18,34,.96); display: flex; flex-direction: column; height: 100vh; }
+    .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; background: var(--elev); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; }
+    .tabs { display: flex; gap: 7px; flex-wrap: wrap; }
+    .btn { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; font-size: 12px; font-weight: 600; cursor: pointer; transition: 0.15s; }
+    .btn:hover { border-color: var(--accent); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.danger { background: rgba(239,68,68,.18); border-color: rgba(239,68,68,.4); color: #fca5a5; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); }
+    .badge.good { background: rgba(16,185,129,.15); color: #34d399; border-color: rgba(16,185,129,.35); }
+    .badge.warn { background: rgba(245,158,11,.15); color: #fbbf24; border-color: rgba(245,158,11,.35); }
+    .badge.bad { background: rgba(239,68,68,.15); color: #f87171; border-color: rgba(239,68,68,.35); }
+    .badge.info { background: rgba(99,102,241,.16); color: #a5b4fc; border-color: rgba(99,102,241,.35); }
+    .card { background: var(--elev); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+    .card h2 { font-size: 15px; margin-bottom: 12px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 10px; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 900px) { .two-col { grid-template-columns: 1fr; } }
+    .metric { background: var(--card); border: 1px solid var(--border); border-radius: 11px; padding: 11px; }
+    .metric .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+    .metric .val { font-size: 21px; font-weight: 700; margin-top: 4px; }
+    .metric .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 10px; }
+    label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; }
+    input, select, textarea { width: 100%; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px; font-size: 12.5px; font-family: inherit; }
+    .progress-bar { width: 100%; height: 10px; background: var(--card); border-radius: 999px; overflow: hidden; margin: 10px 0; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--cyan)); width: 0%; transition: width .3s ease; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+    .log-box { max-height: 300px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; background: #070b16; }
+    .out-box { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #070b16; border: 1px solid var(--border); font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: #cbd5e1; white-space: pre-wrap; max-height: 220px; overflow-y: auto; }
+    .mono { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; }
+    /* Chat Sidebar */
+    .chat-head { padding: 15px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .chat-body { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .bubble { max-width: 92%; padding: 10px 12px; border-radius: 12px; font-size: 13px; line-height: 1.45; white-space: pre-line; }
+    .bubble.user { align-self: flex-end; background: var(--accent); color: #fff; }
+    .bubble.bot { align-self: flex-start; background: var(--card); border: 1px solid var(--border); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px 4px; }
+    .chip { font-size: 11px; background: var(--card); border: 1px solid var(--border); color: var(--muted); border-radius: 999px; padding: 5px 10px; cursor: pointer; }
+    .chip:hover { color: var(--text); border-color: var(--accent); }
+    .chat-foot { padding: 12px 14px; border-top: 1px solid var(--border); display: flex; gap: 8px; }
+  </style>
+</head>
+<body>
+<div class="shell">
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <div style="font-weight:700;font-size:16px;">AI Engine Operations &amp; Automation Console</div>
+        <div style="font-size:12px;color:var(--muted);">Accuracy • Failures • Logs • PMS Automations • Auto-Mail • Mass Training</div>
+      </div>
+      <div class="tabs">
+        <button type="button" class="btn primary" id="tabBtn_ops" onclick="switchTab('ops')">AI Metrics &amp; Logs</button>
+        <button type="button" class="btn" id="tabBtn_auto" onclick="switchTab('auto')">AI Automations (6)</button>
+        <button type="button" class="btn" id="tabBtn_mail" onclick="switchTab('mail')">Auto-Mail &amp; Agents (5)</button>
+        <button type="button" class="btn" id="tabBtn_ent" onclick="switchTab('ent')">Enterprise AI (6)</button>
+        <button type="button" class="btn" id="tabBtn_cfg" onclick="switchTab('cfg')">Laravel &amp; Secrets</button>
+        <button type="button" class="btn" id="tabBtn_admin" onclick="switchTab('admin')">Mass Training</button>
+        <a class="btn" href="/docs" target="_blank" style="text-decoration:none;">Swagger</a>
+      </div>
+    </div>
+
+    <div class="card" style="padding:11px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
+      <div style="display:flex;gap:8px;align-items:center;flex:1;min-width:220px;">
+        <span style="font-size:12px;color:var(--muted);white-space:nowrap;">API Key:</span>
+        <input id="apiKeyInput" value="laravel_ai_secret_key_change_me" style="max-width:250px;" />
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <span id="healthBadge" class="badge info">Checking...</span>
+        <button type="button" class="btn primary" onclick="runDiagnostics()">Run AI Self-Diagnostics</button>
+        <button type="button" class="btn" onclick="refreshAll()">Refresh</button>
+      </div>
+    </div>
+
+    <!-- TAB 1: AI METRICS, ACCURACY, FAILURES & LOGS -->
+    <section id="tab_ops" class="tab-pane">
+      <div class="card">
+        <h2>
+          <span>AI Performance, Accuracy &amp; Reliability KPIs</span>
+          <span id="diagBadge" class="badge info">Diagnostics: Ready</span>
+        </h2>
+        <div class="grid" id="kpiGrid"></div>
+      </div>
+
+      <div class="card">
+        <h2><span>Neural Model Accuracy &amp; Validation Breakdown</span></h2>
+        <div class="grid" id="modelAccGrid"></div>
+      </div>
+
+      <div class="card">
+        <h2><span>API Endpoint Success Rate &amp; Latency</span></h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>Endpoint</th><th>Total Calls</th><th>Success</th><th>Failures</th><th>Success Rate</th><th>Avg Latency</th></tr>
+            </thead>
+            <tbody id="endpointTableBody">
+              <tr><td colspan="6" style="color:var(--muted);">No API traffic recorded yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>Live AI Execution &amp; Failure Logs</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn log-flt primary" id="flt_ALL" onclick="setLogFilter('ALL')">All</button>
+            <button type="button" class="btn log-flt" id="flt_FAILURES" onclick="setLogFilter('FAILURES')">Failures Only</button>
+            <button type="button" class="btn log-flt" id="flt_ERROR" onclick="setLogFilter('ERROR')">Errors</button>
+            <button type="button" class="btn log-flt" id="flt_INFO" onclick="setLogFilter('INFO')">Info</button>
+            <button type="button" class="btn danger" onclick="clearLogs()">Clear</button>
+          </div>
+        </h2>
+        <div class="log-box">
+          <table class="mono">
+            <thead>
+              <tr><th>Time</th><th>Level</th><th>Category</th><th>Endpoint</th><th>HTTP</th><th>Latency</th><th>Message / Failure Detail</th></tr>
+            </thead>
+            <tbody id="logsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: PMS AI AUTOMATIONS (6 FEATURES) -->
+    <section id="tab_auto" class="tab-pane hidden">
+      <div class="two-col">
+        <div class="card">
+          <h2><span>1. Smart Auto-Task Assignment</span><span class="badge info">/automation/assign-task</span></h2>
+          <div class="form-grid">
+            <div><label>Task Title</label><input id="aa_title" value="Build Laravel Payment Webhook" /></div>
+            <div><label>Required Skills (comma)</label><input id="aa_skills" value="laravel, mysql" /></div>
+            <div><label>Est. Hours</label><input id="aa_hours" type="number" value="6" /></div>
+            <div><label>Priority</label><select id="aa_prio"><option value="high">High</option><option value="critical">Critical</option><option value="medium">Medium</option><option value="low">Low</option></select></div>
+          </div>
+          <button type="button" class="btn primary" onclick="testAutoAssign()">Run Smart Auto-Assign</button>
+          <div class="out-box" id="out_assign">Click to test AI candidate scoring &amp; assignment.</div>
+        </div>
+
+        <div class="card">
+          <h2><span>2. AI Task Effort &amp; Deadline Estimator</span><span class="badge info">/automation/estimate-task</span></h2>
+          <div class="form-grid">
+            <div><label>Task Title</label><input id="est_title" value="Multi-tenant Payroll Export" /></div>
+            <div><label>Complexity</label><select id="est_comp"><option value="high">High</option><option value="medium">Medium</option><option value="very_high">Very High</option><option value="low">Low</option></select></div>
+            <div><label>Subtasks</label><input id="est_sub" type="number" value="4" /></div>
+            <div><label>Dependencies</label><input id="est_dep" type="number" value="2" /></div>
+          </div>
+          <button type="button" class="btn primary" onclick="testEstimateTask()">Estimate Effort &amp; Due Date</button>
+          <div class="out-box" id="out_estimate">Click to estimate realistic hours, buffer &amp; deadline.</div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <h2><span>3. Project Health &amp; Slip Predictor</span><span class="badge info">/automation/project-health</span></h2>
+          <div class="form-grid">
+            <div><label>Project Name</label><input id="ph_name" value="Laravel ERP v3" /></div>
+            <div><label>Completed / Total</label><input id="ph_done" type="number" value="12" /></div>
+            <div><label>Total Tasks</label><input id="ph_total" type="number" value="20" /></div>
+            <div><label>Overdue Tasks</label><input id="ph_overdue" type="number" value="3" /></div>
+            <div><label>Remaining Hours</label><input id="ph_rem" type="number" value="95" /></div>
+            <div><label>Team Burnout %</label><input id="ph_burn" type="number" value="64" /></div>
+          </div>
+          <button type="button" class="btn primary" onclick="testProjectHealth()">Predict Health &amp; Slip Days</button>
+          <div class="out-box" id="out_health">Click to compute project health score &amp; automated actions.</div>
+        </div>
+
+        <div class="card">
+          <h2><span>4. Sprint Rebalancer, Standup &amp; Rules</span><span class="badge info">3 Agents</span></h2>
+          <p style="font-size:12px;color:var(--muted);margin-bottom:10px;">Run live tests for Sprint Auto-Rebalancing, Automated Daily Standup Digest, and Autonomous Policy Escalation Rules.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn primary" onclick="testRebalanceSprint()">Run Sprint Rebalancer</button>
+            <button type="button" class="btn primary" onclick="testStandupDigest()">Generate Standup Digest</button>
+            <button type="button" class="btn primary" onclick="testEvalRules()">Evaluate Escalation Rules</button>
+          </div>
+          <div class="out-box" id="out_sprint">Click any agent above to inspect automated Laravel actions.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: AUTO-MAIL & AUTONOMOUS AGENTS (5 FEATURES) -->
+    <section id="tab_mail" class="tab-pane hidden">
+      <div class="two-col">
+        <div class="card">
+          <h2><span>1. AI Email Auto-Reply</span><span class="badge info">/mail/auto-reply</span></h2>
+          <div class="form-grid">
+            <div><label>From Email</label><input id="mr_from" value="arjun@company.com" /></div>
+            <div><label>Sender Name</label><input id="mr_name" value="Arjun Menon" /></div>
+            <div><label>Subject</label><input id="mr_sub" value="Need 2 days deadline extension for Billing API" /></div>
+            <div><label>SMTP Mode</label><select id="mr_send"><option value="false">Draft Preview Only</option><option value="true">Auto-Send via SMTP</option></select></div>
+          </div>
+          <label>Incoming Email Body</label>
+          <textarea id="mr_body" rows="3">Hi team, the payment gateway sandbox is down and I need a 2 day deadline extension to finish testing.</textarea>
+          <div style="margin-top:8px;"><button type="button" class="btn primary" onclick="testAutoReply()">Classify &amp; Generate Auto-Reply</button></div>
+          <div class="out-box" id="out_reply">Click to classify email intent, urgency &amp; draft/send reply.</div>
+        </div>
+
+        <div class="card">
+          <h2><span>2. AI Smart Auto-Send Mailer</span><span class="badge info">/mail/send-smart</span></h2>
+          <div class="form-grid">
+            <div><label>To Email</label><input id="ms_to" value="manager@company.com" /></div>
+            <div><label>Recipient Name</label><input id="ms_name" value="Priya Nair" /></div>
+            <div>
+              <label>Email Template</label>
+              <select id="ms_tpl">
+                <option value="burnout_alert_manager">Burnout Alert (Manager)</option>
+                <option value="overdue_task_reminder">Overdue Task Reminder</option>
+                <option value="weekly_performance_report">Weekly Performance Report</option>
+                <option value="sprint_rebalance_notice">Sprint Rebalance Notice</option>
+                <option value="project_slip_warning">Project Slip Warning</option>
+                <option value="standup_digest_email">Daily Standup Digest Email</option>
+              </select>
+            </div>
+            <div><label>SMTP Mode</label><select id="ms_send"><option value="false">Draft Preview Only</option><option value="true">Send Now via SMTP</option></select></div>
+          </div>
+          <button type="button" class="btn primary" onclick="testSmartMail()">Generate / Send Smart Email</button>
+          <div class="out-box" id="out_smartmail">Choose a template to preview or send via SMTP.</div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <h2><span>3. Meeting Action-Item Extractor</span><span class="badge info">/agent/extract-meeting-actions</span></h2>
+          <label>Meeting Notes / Transcript</label>
+          <textarea id="mt_text" rows="4">Arjun will fix the webhook retry bug urgently
+Blocker: staging MySQL credentials expired
+Decision: move release window to Friday 5 PM
+Action: @Priya review security audit checklist</textarea>
+          <div style="margin-top:8px;"><button type="button" class="btn primary" onclick="testMeetingExtract()">Extract Tasks, Decisions &amp; Blockers</button></div>
+          <div class="out-box" id="out_meeting">Click to extract Laravel-ready tasks from meeting notes.</div>
+        </div>
+
+        <div class="card">
+          <h2><span>4. Leave Advisor &amp; 5. Autonomous Workflow</span><span class="badge info">2 Agents</span></h2>
+          <div class="form-grid">
+            <div><label>Employee</label><input id="lv_name" value="Arjun Menon" /></div>
+            <div><label>Days Requested</label><input id="lv_days" type="number" value="2" /></div>
+            <div><label>Critical Tasks Due</label><input id="lv_crit" type="number" value="0" /></div>
+            <div><label>Burnout Risk %</label><input id="lv_burn" type="number" value="72" /></div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn primary" onclick="testLeaveAdvisor()">Evaluate Leave Request</button>
+            <button type="button" class="btn primary" onclick="testAutonomousWorkflow()">Run Full Autonomous Workflow</button>
+          </div>
+          <div class="out-box" id="out_leave">Test AI Leave Approval or run the multi-step Autonomous Agent Workflow.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: ENTERPRISE OPERATIONS AI SUITE (6 FEATURES) -->
+    <section id="tab_ent" class="tab-pane hidden">
+      <div class="two-col">
+        <div class="card">
+          <h2><span>1. AI Performance Appraisal &amp; Bonus Advisor</span><span class="badge info">/enterprise/appraisal</span></h2>
+          <div class="form-grid">
+            <div><label>Employee</label><input id="ap_name" value="Arjun Menon" /></div>
+            <div><label>Productivity %</label><input id="ap_prod" type="number" value="90" /></div>
+            <div><label>Task Quality %</label><input id="ap_qual" type="number" value="93" /></div>
+            <div><label>Deadline Perf %</label><input id="ap_dl" type="number" value="91" /></div>
+          </div>
+          <button type="button" class="btn primary" onclick="testAppraisal()">Generate Appraisal &amp; Increment Band</button>
+          <div class="out-box" id="out_appraisal">Click to compute 1-5 rating, tier, increment band &amp; executive summary.</div>
+        </div>
+
+        <div class="card">
+          <h2><span>2. AI Attrition &amp; Retention Intervention</span><span class="badge info">/enterprise/retention-plan</span></h2>
+          <div class="form-grid">
+            <div><label>Employee</label><input id="rt_name" value="Liam Chen" /></div>
+            <div><label>Burnout Risk %</label><input id="rt_burn" type="number" value="76" /></div>
+            <div><label>Monthly Overtime (h)</label><input id="rt_ot" type="number" value="28" /></div>
+            <div><label>Months Since Raise</label><input id="rt_raise" type="number" value="18" /></div>
+          </div>
+          <button type="button" class="btn primary" onclick="testRetention()">Evaluate Flight Risk &amp; Retention Plan</button>
+          <div class="out-box" id="out_retention">Click to identify attrition drivers &amp; HR intervention actions.</div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <h2><span>3. Client SLA &amp; Penalty Guard</span><span class="badge info">/enterprise/sla-guard</span></h2>
+          <div class="form-grid">
+            <div><label>Project</label><input id="sl_proj" value="Enterprise ERP Migration" /></div>
+            <div><label>Client</label><input id="sl_client" value="Acme Corp" /></div>
+            <div><label>SLA Days Left</label><input id="sl_days" type="number" value="5" /></div>
+            <div><label>Remaining Hours</label><input id="sl_hrs" type="number" value="95" /></div>
+            <div><label>Critical Bugs</label><input id="sl_bugs" type="number" value="2" /></div>
+            <div><label>Penalty $/Day</label><input id="sl_pen" type="number" value="1000" /></div>
+          </div>
+          <button type="button" class="btn primary" onclick="testSlaGuard()">Check SLA Breach &amp; Draft Client Update</button>
+          <div class="out-box" id="out_sla">Click to calculate breach probability, penalty exposure &amp; client draft.</div>
+        </div>
+
+        <div class="card">
+          <h2><span>4. Budget &amp; Burn-Rate + 5. Skill-Gap Analyzer</span><span class="badge info">2 Agents</span></h2>
+          <div class="form-grid">
+            <div><label>Budget ($)</label><input id="bg_tot" type="number" value="50000" /></div>
+            <div><label>Spent ($)</label><input id="bg_spent" type="number" value="38000" /></div>
+            <div><label>Completion %</label><input id="bg_pct" type="number" value="65" /></div>
+            <div><label>Rem. Hours</label><input id="bg_rem" type="number" value="240" /></div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn primary" onclick="testBudgetForecast()">Forecast Budget &amp; CPI</button>
+            <button type="button" class="btn primary" onclick="testSkillGap()">Run Skill-Gap &amp; Bus-Factor</button>
+          </div>
+          <div class="out-box" id="out_budget">Test project CPI / overrun forecast or team skill-gap coverage.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>6. Automated AI Job Schedules (Cron Triggers)</span>
+          <button type="button" class="btn" onclick="loadSchedules()">Refresh Schedules</button>
+        </h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Schedule Name</th><th>Cron</th><th>Workflow</th><th>Target Email</th><th>Runs</th><th>Action</th></tr></thead>
+            <tbody id="schedulesTableBody"><tr><td colspan="6" style="color:var(--muted);">Loading schedules...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: LARAVEL API, RETURN CALLBACKS & SECRETS SETUP -->
+    <section id="tab_cfg" class="tab-pane hidden">
+      <div class="card">
+        <h2>
+          <span>Laravel &lt;-&gt; AI Engine API &amp; Secrets Configuration</span>
+          <span id="cfgStatusBadge" class="badge info">Persisted to .env</span>
+        </h2>
+        <div class="form-grid">
+          <div><label>Laravel System Base URL</label><input id="cfg_lar_base" placeholder="https://pms.yourdomain.com" /></div>
+          <div><label>Return AI -&gt; Laravel Callback URL</label><input id="cfg_lar_cb" placeholder="https://pms.yourdomain.com/api/webhooks/ai-report" /></div>
+        </div>
+        <div class="form-grid">
+          <div>
+            <label>Laravel -&gt; AI API Key (X-API-Key)</label>
+            <div style="display:flex;gap:6px;">
+              <input id="cfg_api_key" />
+              <button type="button" class="btn" onclick="genSecret('cfg_api_key', 'ai_key_')">Generate</button>
+            </div>
+          </div>
+          <div>
+            <label>AI -&gt; Laravel HMAC Callback Secret</label>
+            <div style="display:flex;gap:6px;">
+              <input id="cfg_cb_secret" />
+              <button type="button" class="btn" onclick="genSecret('cfg_cb_secret', 'ai_hmac_')">Generate</button>
+            </div>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div><label>Allowed CORS Origins (comma-separated)</label><input id="cfg_cors" placeholder="https://pms.yourdomain.com,http://localhost:8000" /></div>
+        </div>
+        <div class="form-grid">
+          <div><label>SMTP Host (Auto-Mail)</label><input id="cfg_smtp_host" placeholder="smtp.gmail.com" /></div>
+          <div><label>SMTP Port</label><input id="cfg_smtp_port" type="number" value="587" /></div>
+          <div><label>SMTP User</label><input id="cfg_smtp_user" placeholder="ai-agent@company.com" /></div>
+          <div><label>SMTP Password (leave blank to keep)</label><input id="cfg_smtp_pass" type="password" placeholder="••••••••" /></div>
+          <div><label>SMTP From Email</label><input id="cfg_smtp_from" placeholder="ai-agent@company.com" /></div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+          <button type="button" class="btn primary" onclick="saveIntegrationConfig()">Save &amp; Apply Live (.env)</button>
+          <button type="button" class="btn" onclick="testLaravelCallback()">Test AI -&gt; Laravel Return API</button>
+          <button type="button" class="btn" onclick="loadIntegrationConfig()">Reload Config</button>
+        </div>
+        <div class="out-box" id="out_cfg">Configure your Laravel URL &amp; secrets, then click Save &amp; Apply Live.</div>
+      </div>
+
+      <div class="card">
+        <h2><span>Copy to Your Laravel <code>.env</code> (AWS Production Ready)</span></h2>
+        <div class="out-box" id="laravelEnvSnippet">Loading snippet...</div>
+      </div>
+    </section>
+
+    <!-- TAB 6: ADMIN MASS TRAINING & DATASET UPLOAD -->
+    <section id="tab_admin" class="tab-pane hidden">
+      <div class="card">
+        <h2>
+          <span>Admin Mass Neural Training &amp; Retraining</span>
+          <span id="trainStatusBadge" class="badge good">IDLE</span>
+        </h2>
+        <div class="form-grid">
+          <div><label>Workforce Samples</label><input type="number" id="wfSamples" value="50000" min="1000" max="500000" step="5000" /></div>
+          <div><label>Anomaly Baseline Samples</label><input type="number" id="anomSamples" value="20000" min="1000" max="200000" step="5000" /></div>
+          <div><label>Training Epochs</label><input type="number" id="epochsInput" value="20" min="3" max="100" /></div>
+          <div><label>Batch Size</label><input type="number" id="batchInput" value="256" min="32" max="2048" step="32" /></div>
+          <div>
+            <label>Dataset Mode</label>
+            <select id="regenSelect">
+              <option value="true">Regenerate Fresh Datasets + Train</option>
+              <option value="false">Retrain on Existing CSV Datasets</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <button type="button" class="btn primary" id="startTrainBtn" onclick="startMassTraining()">Start Mass Neural Training</button>
+          <button type="button" class="btn" onclick="fetchTrainingStatus()">Refresh Status</button>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" id="trainProgressBar"></div></div>
+        <div id="trainStageText" style="font-size:12px;color:var(--muted);">Ready.</div>
+      </div>
+
+      <div class="card">
+        <h2><span>Upload Custom CSV Dataset from Laravel MySQL</span></h2>
+        <div class="form-grid">
+          <div>
+            <label>Dataset Type</label>
+            <select id="uploadType">
+              <option value="workforce">Workforce Training CSV</option>
+              <option value="anomaly">Anomaly Baseline CSV</option>
+            </select>
+          </div>
+          <div><label>CSV File</label><input type="file" id="csvFileInput" accept=".csv" /></div>
+          <div><label>Auto-Retrain Epochs</label><input type="number" id="uploadEpochs" value="15" min="3" max="100" /></div>
+        </div>
+        <button type="button" class="btn primary" onclick="uploadCsvDataset()">Upload CSV &amp; Train AI Engine</button>
+        <div id="uploadMsg" style="font-size:12px;color:var(--muted);margin-top:8px;"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- RIGHT SIDE: AI OPS & WORKFORCE CHAT BOT -->
+  <aside class="chat-panel">
+    <div class="chat-head">
+      <div>
+        <div style="font-weight:700;font-size:14px;">AI Engine Chat Bot</div>
+        <div style="font-size:11px;color:var(--muted);">Ask about AI accuracy, failures, latency, or Laravel reports</div>
+      </div>
+      <span class="badge good">Live AI</span>
+    </div>
+    <div class="chat-body" id="chatBody">
+      <div class="bubble bot">Hello Admin! Use the tabs to inspect AI Accuracy &amp; Logs, test all 6 PMS Automations, run AI Auto-Mail Reply &amp; Smart Send, or trigger Mass Neural Training.</div>
+    </div>
+    <div class="chips">
+      <button type="button" class="chip" onclick="sendChat('Show AI accuracy and model health')">AI Accuracy &amp; Health</button>
+      <button type="button" class="chip" onclick="sendChat('Are there any AI failures or errors?')">Check AI Failures</button>
+      <button type="button" class="chip" onclick="sendChat('What is the API success rate and latency?')">Success Rate &amp; Latency</button>
+    </div>
+    <form class="chat-foot" onsubmit="event.preventDefault(); sendChat();">
+      <input id="chatInput" placeholder="Ask about AI accuracy, failures, logs..." />
+      <button class="btn primary" type="submit">Send</button>
+    </form>
+  </aside>
+</div>
+
+<script>
+  let currentLogFilter = "ALL";
+  let trainPoll = null;
+
+  function headers() {
+    return { "X-API-Key": document.getElementById("apiKeyInput").value.trim(), "Content-Type": "application/json" };
+  }
+
+  function switchTab(tab) {
+    ["ops", "auto", "mail", "ent", "cfg", "admin"].forEach(t => {
+      document.getElementById("tab_" + t).classList.toggle("hidden", t !== tab);
+      document.getElementById("tabBtn_" + t).classList.toggle("primary", t === tab);
+    });
+    if (tab === "ent") loadSchedules();
+    if (tab === "cfg") loadIntegrationConfig();
+  }
+
+  async function postJson(url, body) {
+    const r = await fetch(url, { method: "POST", headers: headers(), body: JSON.stringify(body) });
+    const d = await r.json();
+    fetchTelemetry();
+    fetchLogs();
+    return { ok: r.ok, data: d };
+  }
+
+  async function fetchTelemetry() {
+    try {
+      const r = await fetch("/api/v1/admin/telemetry", { headers: headers() });
+      if (!r.ok) return;
+      const d = await r.json();
+      const hb = document.getElementById("healthBadge");
+      hb.className = "badge good";
+      hb.textContent = `TF ${d.tensorflow_available ? "ON" : "OFF"} • OpenCV ${d.opencv_available ? "ON" : "OFF"} • ${d.engine}`;
+
+      const kpis = [
+        { lbl: "Overall Model Accuracy", val: d.overall_model_accuracy_pct + "%", sub: "Avg across 3 Keras nets" },
+        { lbl: "API Success Rate", val: d.success_rate_pct + "%", sub: `${d.success_count} ok / ${d.total_requests} total` },
+        { lbl: "AI Failures", val: d.failure_count, sub: `Failure rate: ${d.failure_rate_pct}%` },
+        { lbl: "Avg Latency", val: d.avg_latency_ms + " ms", sub: `P95: ${d.p95_latency_ms} ms | Max: ${d.max_latency_ms} ms` },
+        { lbl: "Trained Dataset Size", val: d.datasets ? d.datasets.total_samples.toLocaleString() : "N/A", sub: d.datasets ? `WF ${d.datasets.workforce_samples.toLocaleString()} + Anom ${d.datasets.anomaly_baseline_samples.toLocaleString()}` : "" },
+      ];
+      document.getElementById("kpiGrid").innerHTML = kpis.map(k =>
+        `<div class="metric"><div class="lbl">${k.lbl}</div><div class="val">${k.val}</div><div class="sub">${k.sub}</div></div>`
+      ).join("");
+
+      const mEntries = Object.entries(d.models || {});
+      document.getElementById("modelAccGrid").innerHTML = mEntries.map(([name, m]) =>
+        `<div class="metric"><div class="lbl">${name}</div><div class="val" style="color:${m.accuracy_pct >= 95 ? '#34d399' : '#fbbf24'}">${m.accuracy_pct}%</div><div class="sub">MAE: ${m.val_mae} | MSE: ${m.val_mse} | ${m.epochs_run} ep</div></div>`
+      ).join("");
+
+      document.getElementById("endpointTableBody").innerHTML = (d.endpoints || []).map(e => `
+        <tr>
+          <td class="mono">${e.endpoint}</td>
+          <td>${e.calls}</td>
+          <td style="color:#34d399">${e.success}</td>
+          <td style="color:${e.failures > 0 ? '#f87171' : '#94a3b8'}">${e.failures}</td>
+          <td><span class="badge ${e.success_rate_pct >= 95 ? 'good' : 'bad'}">${e.success_rate_pct}%</span></td>
+          <td>${e.avg_latency_ms} ms</td>
+        </tr>
+      `).join("") || `<tr><td colspan="6" style="color:var(--muted);">No API calls recorded yet.</td></tr>`;
+
+      if (d.last_diagnostics) {
+        const dg = d.last_diagnostics;
+        const db = document.getElementById("diagBadge");
+        db.className = "badge " + (dg.all_passed ? "good" : "bad");
+        db.textContent = `Diagnostics: ${dg.passed}/${dg.total} Passed (${dg.latency_ms} ms)`;
+      }
+    } catch {
+      const hb = document.getElementById("healthBadge");
+      hb.className = "badge bad";
+      hb.textContent = "Engine Unreachable";
+    }
+  }
+
+  function setLogFilter(flt) {
+    currentLogFilter = flt;
+    document.querySelectorAll(".log-flt").forEach(b => b.classList.remove("primary"));
+    const el = document.getElementById("flt_" + flt);
+    if (el) el.classList.add("primary");
+    fetchLogs();
+  }
+
+  async function fetchLogs() {
+    const r = await fetch(`/api/v1/admin/logs?level=${currentLogFilter}&limit=100`, { headers: headers() });
+    if (!r.ok) return;
+    const d = await r.json();
+    document.getElementById("logsTableBody").innerHTML = (d.logs || []).map(l => {
+      const cls = l.level === "ERROR" ? "bad" : l.level === "WARN" ? "warn" : "good";
+      return `<tr>
+        <td>${(l.timestamp || "").slice(11, 19)}</td>
+        <td><span class="badge ${cls}">${l.level}</span></td>
+        <td>${l.category}</td>
+        <td>${l.endpoint}</td>
+        <td>${l.status_code}</td>
+        <td>${l.latency_ms}ms</td>
+        <td>${l.message}${l.error_detail ? `<div style="color:#f87171;margin-top:2px;">${l.error_detail}</div>` : ""}</td>
+      </tr>`;
+    }).join("") || `<tr><td colspan="7" style="color:var(--muted);">No logs matching filter "${currentLogFilter}".</td></tr>`;
+  }
+
+  async function clearLogs() {
+    await fetch("/api/v1/admin/logs", { method: "DELETE", headers: headers() });
+    fetchLogs();
+  }
+
+  async function runDiagnostics() {
+    const res = await postJson("/api/v1/admin/diagnostics/run", {});
+    const d = res.data;
+    appendChat("bot", `AI Self-Diagnostics: ${d.passed}/${d.total} checks passed in ${d.latency_ms} ms.\n` + d.checks.map(c => `• ${c.check}: ${c.passed ? "PASS" : "FAIL"}`).join("\n"));
+  }
+
+  // --- Automation Tests ---
+  async function testAutoAssign() {
+    const skills = document.getElementById("aa_skills").value.split(",").map(s => s.trim()).filter(Boolean);
+    const res = await postJson("/api/v1/automation/assign-task", {
+      task: { id: "T-AUTO-1", title: document.getElementById("aa_title").value, required_skills: skills, priority: document.getElementById("aa_prio").value, estimated_hours: Number(document.getElementById("aa_hours").value) },
+      candidates: [
+        { id: "E1", full_name: "Arjun Menon", skills: ["laravel", "mysql", "redis"], current_workload_pct: 45, burnout_risk_pct: 22, task_quality_avg: 93, time_efficiency_pct: 92 },
+        { id: "E2", full_name: "Liam Chen", skills: ["laravel", "mysql"], current_workload_pct: 112, burnout_risk_pct: 74, task_quality_avg: 78, time_efficiency_pct: 70, overdue_tasks: 2 },
+        { id: "E3", full_name: "Sofia Patel", skills: ["react", "css"], current_workload_pct: 35, burnout_risk_pct: 18, task_quality_avg: 91, time_efficiency_pct: 89 }
+      ]
+    });
+    document.getElementById("out_assign").textContent = JSON.stringify(res.data, null, 2);
+  }
+
+  async function testEstimateTask() {
+    const res = await postJson("/api/v1/automation/estimate-task", {
+      title: document.getElementById("est_title").value,
+      complexity: document.getElementById("est_comp").value,
+      subtasks_count: Number(document.getElementById("est_sub").value),
+      dependencies_count: Number(document.getElementById("est_dep").value),
+      assignee_time_efficiency_pct: 86
+    });
+    document.getElementById("out_estimate").textContent = JSON.stringify(res.data, null, 2);
+  }
+
+  async function testProjectHealth() {
+    const res = await postJson("/api/v1/automation/project-health", {
+      project_id: "PRJ-101",
+      project_name: document.getElementById("ph_name").value,
+      deadline: "2027-01-05T18:00:00",
+      total_tasks: Number(document.getElementById("ph_total").value),
+      completed_tasks: Number(document.getElementById("ph_done").value),
+      overdue_tasks: Number(document.getElementById("ph_overdue").value),
+      remaining_hours: Number(document.getElementById("ph_rem").value),
+      team_daily_velocity_hours: 12,
+      avg_team_burnout_pct: Number(document.getElementById("ph_burn").value),
+      avg_task_quality: 84
+    });
+    document.getElementById("out_health").textContent = JSON.stringify(res.data, null, 2);
+  }
+
+  async function testRebalanceSprint() {
+    const res = await postJson("/api/v1/automation/rebalance-sprint", {
+      sprint_name: "Sprint 24",
+      team: [
+        { id: "E1", full_name: "Arjun Menon", skills: ["laravel", "mysql"], current_workload_pct: 45, burnout_risk_pct: 22 },
+        { id: "E2", full_name: "Liam Chen", skills: ["laravel", "mysql"], current_workload_pct: 120, burnout_risk_pct: 76 }
+      ],
+      tasks: [
+        { id: "T-10", title: "Billing Webhook Retry", assigned_employee_id: "E2", priority: "critical", status: "overdue", remaining_hours: 6, required_skills: ["laravel"] },
+        { id: "T-11", title: "Invoice PDF Export", assigned_employee_id: "E2", priority: "high", status: "pending", remaining_hours: 5, required_skills: ["mysql"] }
+      ]
+    });
+    document.getElementById("out_sprint").textContent = JSON.stringify(res.data, null, 2);
+  }
+
+  async function testStandupDigest() {
+    const res = await postJson("/api/v1/automation/standup-digest", {
+      team_name: "Engineering",
+      completed_yesterday: [{ employee: "Arjun", title: "Merged OAuth Middleware" }],
+      planned_today: [{ employee: "Priya", title: "Deploy Payroll Migration" }],
+      blockers_or_overdue: [{ employee: "Liam", title: "Billing Webhook Retry", reason: "Sandbox timeout" }],
+      absent_or_leave: ["Sofia (Casual Leave)"]
+    });
+    document.getElementById("out_sprint").textContent = res.data.digest_markdown || JSON.stringify(res.data, null, 2);
+  }
+
+  async function testEvalRules() {
+    const res = await postJson("/api/v1/automation/evaluate-rules", {
+      employees: [
+        { id: "E2", full_name: "Liam Chen", burnout_risk_pct: 76, late_login_count: 5, overdue_tasks: 3, workload_capacity_pct: 125 }
+      ]
+    });
+    document.getElementById("out_sprint").textContent = JSON.stringify(res.data, null, 2);
+  }
+
+  // --- Auto-Mail & Agent Tests ---
+  async function testAutoReply() {
+    const res = await postJson("/api/v1/mail/auto-reply", {
+      from_email: document.getElementById("mr_from").value,
+      sender_name: document.getElementById("mr_name").value,
+      subject: document.getElementById("mr_sub").value,
+      body: document.getElementById("mr_body").value,
+      context: { project_name: "Laravel ERP v3", deadline: "2026-12-31", leave_balance: "8 days" },
+      auto_send: document.getElementById("mr_send").value === "true"
+    });
+    document.getElementById("out_reply").textContent = JSON.stringify(res.data, null, 2);
+  }
+
+  async function testSmartMail() {
+    const res = await postJson("/api/v1/mail/send-smart", {
+      to_email: document.getElementById("ms_to").value,
+      recipient_name: document.getElementById("ms_name").value,
+      template: document.getElementById("ms_tpl").value,
+      data: { employee_name: "Liam Chen", burnout_risk_pct: 76, overtime_hours: 18, overdue_tasks: ["Billing Webhook Retry", "KPI Spec Doc"], productivity_score: 88.4, attendance_rate_pct: 92.5, forecast_next_week: 86.2, project_name: "ERP v3", predicted_slip_days: 2, health_score: 62 },
+      send_now: document.getElementById("ms_send").value === "true"
+    });
+    document.getElementById("out_smartmail").textContent = JSON.stringify(res.data, null, 2);
+  }
+
+  async function testMeetingExtract() {
+    const res = await postJson("/api/v1/agent/extract-meeting-actions", {
+      meeting_title: "Daily Sprint Sync",
+      transcript: document.getElementById("mt_text").value
+    });
+    document.getElementById("out_meeting").textContent = JSON.stringify(res.data, null, 2);
+  }
+
+  async function testLeaveAdvisor() {
+    const res = await postJson("/api/v1/agent/evaluate-leave", {
+      employee_id: "E1",
+      employee_name: document.getElementById("lv_name").value,
+      employee_email: "arjun@company.com",
+      leave_type: "Sick Leave",
+      days_requested: Number(document.getElementById("lv_days").value),
+      remaining_leave_balance: 8,
+      critical_tasks_due_during_leave: Number(document.getElementById("lv_crit").value),
+      employee_burnout_risk_pct: Number(document.getElementById("lv_burn").value),
+      auto_send_decision_email: false
+    });
+    document.getElementById("out_leave").textContent = JSON.stringify(res.data, null, 2);
+  }
+
+  async function testAutonomousWorkflow() {
+    const res = await postJson("/api/v1/agent/run-workflow", {
+      sprint_name: "Sprint 24",
+      manager_email: "manager@company.com",
+      manager_name: "Priya Nair",
+      employees: [{ id: "E2", full_name: "Liam Chen", burnout_risk_pct: 76, late_login_count: 5, overdue_tasks: 3, workload_capacity_pct: 125 }],
+      auto_send_emails: false
+    });
+    document.getElementById("out_leave").textContent = JSON.stringify(res.data, null, 2);
+  }
+
+  // --- Enterprise AI Suite ---
+  async function testAppraisal() {
+    const res = await postJson("/api/v1/enterprise/appraisal", {
+      employee_id: "E1", employee_name: document.getElementById("ap_name").value,
+      attendance_rate_pct: 94, punctuality_score: 91,
+      productivity_score: Number(document.getElementById("ap_prod").value),
+      task_quality: Number(document.getElementById("ap_qual").value),
+      deadline_performance: Number(document.getElementById("ap_dl").value),
+      tasks_completed: 48, overdue_tasks: 1
+    });
+    document.getElementById("out_appraisal").textContent = JSON.stringify(res.data, null, 2);
+  }
+
+  async function testRetention() {
+    const res = await postJson("/api/v1/enterprise/retention-plan", {
+      employee_id: "E2", employee_name: document.getElementById("rt_name").value,
+      burnout_risk_pct: Number(document.getElementById("rt_burn").value),
+      overtime_hours_monthly: Number(document.getElementById("rt_ot").value),
+      productivity_change_pts: -9.5, late_logins_monthly: 5,
+      months_since_last_raise: Number(document.getElementById("rt_raise").value), tenure_months: 24
+    });
+    document.getElementById("out_retention").textContent = JSON.stringify(res.data, null, 2);
+  }
+
+  async function testSlaGuard() {
+    const res = await postJson("/api/v1/enterprise/sla-guard", {
+      project_id: "PRJ-SLA-1", project_name: document.getElementById("sl_proj").value,
+      client_name: document.getElementById("sl_client").value,
+      sla_deadline_days_left: Number(document.getElementById("sl_days").value),
+      remaining_hours: Number(document.getElementById("sl_hrs").value),
+      daily_team_capacity_hours: 14,
+      open_critical_bugs: Number(document.getElementById("sl_bugs").value),
+      contract_penalty_usd_per_day: Number(document.getElementById("sl_pen").value)
+    });
+    document.getElementById("out_sla").textContent = JSON.stringify(res.data, null, 2);
+  }
+
+  async function testBudgetForecast() {
+    const res = await postJson("/api/v1/enterprise/budget-forecast", {
+      project_name: "Laravel ERP v3",
+      total_budget_usd: Number(document.getElementById("bg_tot").value),
+      spent_to_date_usd: Number(document.getElementById("bg_spent").value),
+      completion_pct: Number(document.getElementById("bg_pct").value),
+      remaining_estimated_hours: Number(document.getElementById("bg_rem").value),
+      blended_hourly_rate_usd: 70
+    });
+    document.getElementById("out_budget").textContent = JSON.stringify(res.data, null, 2);
+  }
+
+  async function testSkillGap() {
+    const res = await postJson("/api/v1/enterprise/skill-gap", {
+      project_name: "AI Workforce Suite",
+      required_skills: ["Laravel", "MySQL", "Redis", "TensorFlow", "Kubernetes"],
+      team: [
+        { full_name: "Arjun Menon", skills: ["Laravel", "MySQL", "Redis"] },
+        { full_name: "Priya Nair", skills: ["Laravel", "MySQL"] },
+        { full_name: "Liam Chen", skills: ["TensorFlow", "Python"] }
+      ]
+    });
+    document.getElementById("out_budget").textContent = JSON.stringify(res.data, null, 2);
+  }
+
+  async function loadSchedules() {
+    const r = await fetch("/api/v1/enterprise/schedules", { headers: headers() });
+    if (!r.ok) return;
+    const d = await r.json();
+    document.getElementById("schedulesTableBody").innerHTML = (d.schedules || []).map(s => `
+      <tr>
+        <td><strong>${s.name}</strong></td>
+        <td class="mono">${s.cron_expression}</td>
+        <td><span class="badge info">${s.workflow_type}</span></td>
+        <td class="mono">${s.target_email || "-"}</td>
+        <td>${s.run_count}</td>
+        <td><button type="button" class="btn primary" onclick="runSchedule('${s.id}')">Run Now</button></td>
+      </tr>
+    `).join("");
+  }
+
+  async function runSchedule(id) {
+    const res = await postJson(`/api/v1/enterprise/schedules/${id}/run`, {});
+    appendChat("bot", res.ok ? `✅ ${res.data.status}` : `⚠️ Failed to run schedule.`);
+    loadSchedules();
+  }
+
+  // --- Laravel & Secrets Config ---
+  function genSecret(inputId, prefix) {
+    const arr = new Uint8Array(18);
+    crypto.getRandomValues(arr);
+    const hex = Array.from(arr, b => b.toString(16).padStart(2, "0")).join("");
+    document.getElementById(inputId).value = prefix + hex;
+    updateLaravelEnvSnippet();
+  }
+
+  function updateLaravelEnvSnippet() {
+    const apiKey = document.getElementById("cfg_api_key").value.trim();
+    const cbSec = document.getElementById("cfg_cb_secret").value.trim();
+    const aiHost = window.location.origin;
+    document.getElementById("laravelEnvSnippet").textContent =
+`# Add to your Laravel .env
+AI_ENGINE_URL=${aiHost}
+AI_ENGINE_API_KEY=${apiKey}
+AI_ENGINE_CALLBACK_SECRET=${cbSec}
+
+# Return AI -> Laravel Webhook Endpoints (laravel-integration/AIWebhookController.php):
+# POST ${document.getElementById("cfg_lar_cb").value.trim() || "https://your-laravel.com/api/webhooks/ai-report"}
+# POST ${(document.getElementById("cfg_lar_base").value.trim() || "https://your-laravel.com")}/api/webhooks/ai-automation
+# POST ${(document.getElementById("cfg_lar_base").value.trim() || "https://your-laravel.com")}/api/webhooks/ai-alert`;
+  }
+
+  async function loadIntegrationConfig() {
+    const r = await fetch("/api/v1/admin/integration/config", { headers: headers() });
+    if (!r.ok) { document.getElementById("out_cfg").textContent = "Auth failed — check API Key in top bar."; return; }
+    const d = await r.json();
+    document.getElementById("cfg_lar_base").value = d.laravel_base_url || "";
+    document.getElementById("cfg_lar_cb").value = d.laravel_callback_url || "";
+    document.getElementById("cfg_api_key").value = d.laravel_api_key || "";
+    document.getElementById("cfg_cb_secret").value = d.laravel_callback_secret || "";
+    document.getElementById("cfg_cors").value = d.cors_origins || "";
+    document.getElementById("cfg_smtp_host").value = d.smtp_host || "";
+    document.getElementById("cfg_smtp_port").value = d.smtp_port || 587;
+    document.getElementById("cfg_smtp_user").value = d.smtp_user || "";
+    document.getElementById("cfg_smtp_from").value = d.smtp_from_email || "";
+    updateLaravelEnvSnippet();
+  }
+
+  async function saveIntegrationConfig() {
+    const newKey = document.getElementById("cfg_api_key").value.trim();
+    const res = await postJson("/api/v1/admin/integration/config", {
+      laravel_base_url: document.getElementById("cfg_lar_base").value.trim(),
+      laravel_callback_url: document.getElementById("cfg_lar_cb").value.trim(),
+      laravel_api_key: newKey,
+      laravel_callback_secret: document.getElementById("cfg_cb_secret").value.trim(),
+      cors_origins: document.getElementById("cfg_cors").value.trim(),
+      smtp_host: document.getElementById("cfg_smtp_host").value.trim(),
+      smtp_port: Number(document.getElementById("cfg_smtp_port").value || 587),
+      smtp_user: document.getElementById("cfg_smtp_user").value.trim(),
+      smtp_password: document.getElementById("cfg_smtp_pass").value,
+      smtp_from_email: document.getElementById("cfg_smtp_from").value.trim(),
+    });
+    if (res.ok) {
+      // Sync top bar API key immediately so Admin stays authenticated!
+      document.getElementById("apiKeyInput").value = newKey;
+      document.getElementById("cfg_smtp_pass").value = "";
+      document.getElementById("cfgStatusBadge").className = "badge good";
+      document.getElementById("cfgStatusBadge").textContent = "Saved & Live (.env)";
+      updateLaravelEnvSnippet();
+    }
+    document.getElementById("out_cfg").textContent = JSON.stringify(res.data, null, 2);
+  }
+
+  async function testLaravelCallback() {
+    const cbUrl = document.getElementById("cfg_lar_cb").value.trim();
+    const res = await postJson("/api/v1/admin/integration/test-callback", { callback_url: cbUrl });
+    document.getElementById("out_cfg").textContent = JSON.stringify(res.data, null, 2);
+  }
+
+  // --- Mass Training ---
+  async function fetchTrainingStatus() {
+    const r = await fetch("/api/v1/admin/training/status", { headers: headers() });
+    if (!r.ok) return;
+    const d = await r.json();
+    const job = d.job;
+    const badge = document.getElementById("trainStatusBadge");
+    badge.textContent = job.status.toUpperCase();
+    badge.className = "badge " + (job.status === "running" ? "warn" : job.status === "failed" ? "bad" : "good");
+    document.getElementById("trainProgressBar").style.width = (job.progress_pct || 0) + "%";
+    document.getElementById("trainStageText").textContent = job.stage;
+    document.getElementById("startTrainBtn").disabled = job.status === "running";
+    if (job.status === "running" && !trainPoll) {
+      trainPoll = setInterval(() => { fetchTrainingStatus(); fetchLogs(); }, 2000);
+    } else if (job.status !== "running" && trainPoll) {
+      clearInterval(trainPoll); trainPoll = null; refreshAll();
+    }
+  }
+
+  async function startMassTraining() {
+    const res = await postJson("/api/v1/admin/training/start", {
+      workforce_samples: Number(document.getElementById("wfSamples").value),
+      anomaly_samples: Number(document.getElementById("anomSamples").value),
+      epochs: Number(document.getElementById("epochsInput").value),
+      batch_size: Number(document.getElementById("batchInput").value),
+      regenerate_datasets: document.getElementById("regenSelect").value === "true"
+    });
+    if (!res.ok) document.getElementById("trainStageText").textContent = "Error: " + JSON.stringify(res.data);
+    fetchTrainingStatus();
+  }
+
+  async function uploadCsvDataset() {
+    const f = document.getElementById("csvFileInput");
+    if (!f.files.length) { document.getElementById("uploadMsg").textContent = "Select a .csv file first."; return; }
+    const fd = new FormData();
+    fd.append("dataset_type", document.getElementById("uploadType").value);
+    fd.append("epochs", document.getElementById("uploadEpochs").value);
+    fd.append("auto_train", "true");
+    fd.append("file", f.files[0]);
+    const r = await fetch("/api/v1/admin/datasets/upload", { method: "POST", headers: { "X-API-Key": document.getElementById("apiKeyInput").value.trim() }, body: fd });
+    const d = await r.json();
+    document.getElementById("uploadMsg").textContent = r.ok ? `Uploaded ${d.saved_as} (${d.size_kb} KB) — Training started: ${d.training_started}` : JSON.stringify(d);
+    if (r.ok) { fetchTrainingStatus(); fetchLogs(); }
+  }
+
+  function appendChat(role, text) {
+    const body = document.getElementById("chatBody");
+    const div = document.createElement("div");
+    div.className = "bubble " + role;
+    div.textContent = text;
+    body.appendChild(div);
+    body.scrollTop = body.scrollHeight;
+  }
+
+  async function sendChat(preset) {
+    const input = document.getElementById("chatInput");
+    const msg = (preset || input.value).trim();
+    if (!msg) return;
+    appendChat("user", msg);
+    if (!preset) input.value = "";
+    const res = await postJson("/api/v1/chat", { message: msg });
+    appendChat("bot", res.ok ? `[${res.data.intent}]\n${res.data.reply}` : `⚠️ ${res.data.detail || "Error"}`);
+  }
+
+  function refreshAll() { fetchTelemetry(); fetchLogs(); fetchTrainingStatus(); }
+  refreshAll();
+  setInterval(() => { fetchTelemetry(); fetchLogs(); }, 5000);
+</script>
+</body>
+</html>

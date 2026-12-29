@@ -1,0 +1,28 @@
+# Python virtualenvs & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# Secrets & local environment files
+.env
+backend/.env
+python-ai-engine/.env
+
+# Large auto-generated training CSVs (regenerated anytime via train_mass_models.py or Admin UI)
+python-ai-engine/datasets/*.csv
+
+# Node / Frontend build artifacts
+node_modules/
+frontend/dist/
+
+# Rust build artifacts
+backend/target/
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

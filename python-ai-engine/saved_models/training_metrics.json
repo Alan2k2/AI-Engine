@@ -1,0 +1,32 @@
+{
+  "trained_at": "2026-12-29T07:36:11.551604+00:00",
+  "tensorflow_version": "2.18.1",
+  "elapsed_seconds": 173.73,
+  "datasets": {
+    "workforce_samples": 100000,
+    "anomaly_baseline_samples": 200000,
+    "total_samples": 300000,
+    "workforce_file": "workforce_training_50000.csv",
+    "anomaly_file": "anomaly_baseline_20000.csv"
+  },
+  "models": {
+    "burnout_risk_net": {
+      "epochs_run": 23,
+      "val_mse": 0.00067,
+      "val_mae": 0.020707,
+      "file": "burnout_risk_model.keras"
+    },
+    "productivity_forecast_net": {
+      "epochs_run": 74,
+      "val_mse": 0.000702,
+      "val_mae": 0.020704,
+      "file": "productivity_forecast_model.keras"
+    },
+    "anomaly_autoencoder": {
+      "epochs_run": 100,
+      "val_mse": 0.002066,
+      "val_mae": 0.036198,
+      "file": "anomaly_autoencoder.keras"
+    }
+  }
+}
