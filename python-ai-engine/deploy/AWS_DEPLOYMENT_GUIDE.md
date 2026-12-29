@@ -7,8 +7,8 @@ You do **not** need a domain name. You can host directly on the **default AWS EC
 ## Step 1: Launch an AWS EC2 Instance
 1. Go to **AWS Console → EC2 → Launch Instance**:
    - **OS / AMI:** Ubuntu Server 24.04 LTS
-   - **Instance Type:** `t3.medium` (2 vCPU, 4 GB RAM — recommended for TensorFlow + OpenCV + Redis)
-   - **Storage:** `30 GB` gp3
+   - **Instance Type:** **`t3.micro`** (Free Tier — 2 vCPU, 1 GB RAM) works out of the box because `aws-ec2-setup.sh` automatically creates a **4 GB swap file**, caps Redis at **64 MB**, and runs Uvicorn in **1-worker low-RAM mode**. *(Use `t3.medium` later if you handle heavy concurrent traffic.)*
+   - **Storage:** `20–30 GB` gp3 (Free Tier includes up to 30 GB EBS)
    - **Auto-assign Public IP:** **Enable**
 2. **Security Group Inbound Rules:**
    - **SSH (`22`)** → Your IP

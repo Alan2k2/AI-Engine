@@ -5,7 +5,7 @@ services:
     image: redis:7-alpine
     container_name: ai_engine_redis
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
     volumes:
       - redis_data:/data
 
@@ -25,6 +25,8 @@ services:
       - AI_ENGINE_HOST=0.0.0.0
       - AI_ENGINE_PORT=8000
       - REDIS_URL=redis://redis:6379/0
+      - TF_ENABLE_ONEDNN_OPTS=0
+      - OMP_NUM_THREADS=2
     volumes:
       - ./saved_models:/app/saved_models
       - ./datasets:/app/datasets
